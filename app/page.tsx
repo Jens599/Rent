@@ -26,6 +26,11 @@ export default function Page() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  const [currentDate, setCurrentDate] = React.useState<Date | null>(null);
+
+  React.useEffect(() => {
+    setCurrentDate(new Date());
+  }, []);
 
   React.useEffect(() => {
     if (status === "loading") return;
@@ -71,15 +76,25 @@ export default function Page() {
     return () => controller.abort();
   }, [session?.user?.id, status, refreshKey]);
 
-  const now = new Date();
-  const periodLabel = format(now, "MMMM yyyy");
-  const periodStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const nextPeriodStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const periodLabel = currentDate
+    ? format(currentDate, "MMMM yyyy")
+    : "Current month";
+  const periodStart = currentDate
+    ? new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
+    : null;
+  const nextPeriodStart = currentDate
+    ? new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1)
+    : null;
   const billedTenantIds = new Set(
     (data?.invoices ?? [])
       .filter((invoice) => {
         const invoiceDate = new Date(invoice.date);
-        return invoiceDate >= periodStart && invoiceDate < nextPeriodStart;
+        return (
+          periodStart !== null &&
+          nextPeriodStart !== null &&
+          invoiceDate >= periodStart &&
+          invoiceDate < nextPeriodStart
+        );
       })
       .map((invoice) => invoice.tenantId),
   );
@@ -97,7 +112,7 @@ export default function Page() {
   let stateLabel = "";
   let stateIcon = <FileTextIcon aria-hidden="true" className="size-5" />;
 
-  if (!loading && !error && tenantCount === 0) {
+  if (currentDate && !loading && !error && tenantCount === 0) {
     heading = "Add your first tenant";
     description =
       "Save a tenant’s rent and details once, then use them each time you bill.";
@@ -105,14 +120,20 @@ export default function Page() {
     actionHref = "/tenants";
     stateLabel = "Setup needed";
     stateIcon = <UsersIcon aria-hidden="true" className="size-5" />;
-  } else if (!loading && !error && tenantCount > 0 && remainingCount === 0) {
+  } else if (
+    currentDate &&
+    !loading &&
+    !error &&
+    tenantCount > 0 &&
+    remainingCount === 0
+  ) {
     heading = "This month is up to date";
     description = `You’ve created an invoice for every tenant for ${periodLabel}.`;
     actionLabel = "View invoices";
     actionHref = "/invoices";
     stateLabel = "Complete";
     stateIcon = <CheckCircle2Icon aria-hidden="true" className="size-5" />;
-  } else if (!loading && !error && tenantCount > 0) {
+  } else if (currentDate && !loading && !error && tenantCount > 0) {
     heading =
       billedCount && billedCount > 0
         ? "Continue this month’s billing"
